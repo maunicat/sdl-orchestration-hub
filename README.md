@@ -167,6 +167,7 @@ build/score_device.py         # devices/*.yml       ->  devices/<slug>.md, devic
 build/build_web.py            # criteria, meta.yml, devices  ->  web/scorecard-data.js
                               # orchestrators/*.yml          ->  web/tools.js
 build/check_changelog.py      # CI helper: require a CHANGELOG entry when criteria change
+build/submission-pr.sh        # submission issue -> pull request (run by submission-pr.yml)
 
 scorecard.md                  # GENERATED
 scorecard-template.csv/.xlsx  # GENERATED
@@ -302,7 +303,9 @@ Each submission issue, from the website or filed on GitHub, is turned into a pul
    **Approve workflows to run** (GitHub holds CI on pull requests opened by GitHub Actions).
 2. If the issue can't become a valid file (ungraded criteria, no coordinates, ...), the workflow
    comments on the issue with what to fix instead. Editing the issue retries, and updates an
-   existing pull request.
+   existing pull request. Every push to `main` rebuilds the open submission pull requests on top
+   of it, so they never conflict with each other (their branches are generated: change the issue,
+   not the branch).
 3. **Merging the pull request accepts the submission**: the issue closes and the entry appears on
    the website. **Closing it without merging rejects it** and closes the issue as not planned;
    reopening the issue opens a new pull request.
