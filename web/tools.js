@@ -369,6 +369,27 @@ window.TOOLS = [
   "verified": true
  },
  {
+  "id": "typed-lab-os",
+  "name": "Typed Lab OS",
+  "paper": "https://doi.org/10.1/typed",
+  "org": "Typed University",
+  "city": "Basel",
+  "country": "Switzerland",
+  "lat": 47.56,
+  "lng": 7.59,
+  "website": "https://typed.example.org",
+  "repo": "https://github.com/typed/labos",
+  "family": "formal",
+  "mech": "SiLA 2 servers",
+  "standards": [
+   "SiLA 2",
+   "OPC UA"
+  ],
+  "license": "Apache-2.0",
+  "verified": false,
+  "unverified": "Community submission (issue #12); not independently verified."
+ },
+ {
   "id": "unilabos",
   "name": "UniLabOS",
   "ref": "52",
