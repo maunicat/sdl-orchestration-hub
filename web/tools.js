@@ -140,6 +140,25 @@ window.TOOLS = [
   "verified": true
  },
  {
+  "id": "forktest-os",
+  "name": "ForkTest OS",
+  "org": "Test Lab",
+  "city": "Toronto",
+  "country": "Canada",
+  "lat": 43.66,
+  "lng": -79.39,
+  "website": "https://example.org",
+  "repo": "https://github.com/example/forktest",
+  "family": "hal",
+  "mech": "Plugin drivers",
+  "standards": [
+   "SiLA 2"
+  ],
+  "license": "MIT",
+  "verified": false,
+  "unverified": "Community submission (issue #1); not independently verified."
+ },
+ {
   "id": "glas",
   "name": "GLAS",
   "ref": "40",
