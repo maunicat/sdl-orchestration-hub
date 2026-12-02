@@ -327,6 +327,27 @@ window.TOOLS = [
   "verified": true
  },
  {
+  "id": "pending-lab-os",
+  "name": "Pending Lab OS",
+  "paper": "https://doi.org/10.1/typed",
+  "org": "Pending Institute",
+  "city": "Berlin",
+  "country": "Germany",
+  "lat": 52.52,
+  "lng": 13.4,
+  "website": "https://typed.example.org",
+  "repo": "https://github.com/typed/labos",
+  "family": "formal",
+  "mech": "SiLA 2 servers",
+  "standards": [
+   "SiLA 2",
+   "OPC UA"
+  ],
+  "license": "Apache-2.0",
+  "verified": false,
+  "unverified": "Community submission (issue #16); not independently verified."
+ },
+ {
   "id": "place",
   "name": "PLACE",
   "ref": "50",
