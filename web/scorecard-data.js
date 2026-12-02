@@ -1280,6 +1280,60 @@ window.SCORECARD_SOURCE = {
  ],
  "devices": [
   {
+   "slug": "acme-reader-9",
+   "vendor": "Acme",
+   "model": "Reader 9",
+   "category": null,
+   "group": "measurement",
+   "tasks": [
+    "absorbance"
+   ],
+   "interfaces": [
+    "SiLA 2"
+   ],
+   "interface": "SiLA 2",
+   "architecture": "Native endpoint",
+   "firmwareVersion": null,
+   "productUrl": null,
+   "evaluator": "Test Lab",
+   "date": "2026-12-02",
+   "scorecardVersion": "1.0.0",
+   "deployment": "standalone",
+   "evidenceBasis": "vendor-docs",
+   "verified": false,
+   "grades": {
+    "1": "G",
+    "2": "G",
+    "3": "G",
+    "4": "G",
+    "5": "G",
+    "6": "G",
+    "7": "G",
+    "8": "G",
+    "9": "G",
+    "10": "G",
+    "11": "G",
+    "12": "F",
+    "13": "G",
+    "14": "G",
+    "15": "G",
+    "16": "G",
+    "17": "P",
+    "18": "G",
+    "19": "G",
+    "20": "G",
+    "21": "G"
+   },
+   "notes": {
+    "12": "no calibration state",
+    "17": "P-GAP — partial coverage"
+   },
+   "evidence": {
+    "17": "https://example.org/cert"
+   },
+   "vendorResponse": null
+  },
+  {
    "slug": "example-reader-x",
    "vendor": "Anonymized (paper Case A)",
    "model": "Reader X",
