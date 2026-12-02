@@ -36,7 +36,6 @@ jobs:
       contents: write        # push the submission/issue-<n> branch
       pull-requests: write   # open or update the pull request
       issues: write          # comment on the issue
-      actions: write         # start CI on the branch (pull requests opened by this workflow do not)
     env:
       GH_TOKEN: ${{ github.token }}
       NUMBER: ${{ github.event.issue.number }}
@@ -105,7 +104,6 @@ jobs:
             echo "branch $BRANCH already has this content"
           else
             git push -q --force origin "$BRANCH"
-            gh workflow run ci.yml --ref "$BRANCH"
           fi
 
           {
@@ -115,6 +113,7 @@ jobs:
             echo "Closes #$NUMBER"
             echo
             echo "**Review:** merge to accept (the entry appears on the website), or close to reject (the issue closes too)."
+            echo "CI on pull requests opened by GitHub Actions waits for a maintainer: click **Approve workflows to run** below. (The file already passed the validators before this pull request was opened.)"
             echo "- Is it in scope (for orchestrators, the paper's inclusion criteria)?"
             echo "- Are the details and links right? Edit this branch if anything needs fixing."
             echo "- \`verified\` stays \`false\` unless a maintainer has checked the entry independently."

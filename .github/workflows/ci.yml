@@ -4,8 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  # submission-pr.yml starts CI this way on the pull requests it opens (they would not trigger it)
-  workflow_dispatch:
 
 jobs:
   checks:

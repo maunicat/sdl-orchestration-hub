@@ -298,7 +298,8 @@ Each submission issue, from the website or filed on GitHub, is turned into a pul
 1. The workflow writes the file a maintainer would otherwise write by hand
    (`orchestrators/<id>.yml` or `devices/<vendor>-<model>.yml`, with `verified: false`), runs the
    generators and validators, and opens a pull request that closes the issue. It links the pull
-   request in a comment on the issue and starts CI on it.
+   request in a comment on the issue. CI on that pull request waits until a maintainer clicks
+   **Approve workflows to run** (GitHub holds CI on pull requests opened by GitHub Actions).
 2. If the issue can't become a valid file (ungraded criteria, no coordinates, ...), the workflow
    comments on the issue with what to fix instead. Editing the issue retries, and updates an
    existing pull request.
