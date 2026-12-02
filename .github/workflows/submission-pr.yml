@@ -1,0 +1,187 @@
+name: submission-pr
+
+# Turns each submission issue (an orchestrator or a device evaluation, opened from the website or
+# with the issue forms on GitHub) into a pull request that adds the file a maintainer would
+# otherwise write by hand: orchestrators/<id>.yml or devices/<vendor>-<model>.yml, plus the
+# regenerated web data. Merging the pull request is the review: the issue closes and the entry
+# appears on the website. Closing the pull request without merging rejects the submission and
+# closes the issue; reopening the issue opens a new pull request.
+#
+# Editing the issue updates its pull request. If the issue cannot be turned into a valid file
+# (ungraded criteria, no coordinates, ...), the workflow says why in a comment on the issue
+# instead of opening a pull request.
+#
+# Issue text is untrusted: it is only read by web/scripts/submission-to-file.mjs, never put in a
+# shell command, and the file it writes is checked by the same validators as CI.
+on:
+  issues:
+    types: [opened, edited, reopened, labeled]
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+concurrency:
+  group: submission-${{ github.event.issue.number || github.event.pull_request.head.ref }}
+  cancel-in-progress: false
+
+jobs:
+  to-pr:
+    if: >
+      github.event_name == 'issues' && github.event.issue.state == 'open'
+      && contains(github.event.issue.labels.*.name, 'submission')
+      && (github.event.action != 'labeled' || github.event.label.name == 'submission')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # push the submission/issue-<n> branch
+      pull-requests: write   # open or update the pull request
+      issues: write          # comment on the issue
+      actions: write         # start CI on the branch (pull requests opened by this workflow do not)
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NUMBER: ${{ github.event.issue.number }}
+      BRANCH: submission/issue-${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies (locked)
+        run: uv sync --locked
+
+      - name: Turn the issue into a file
+        id: file
+        run: |
+          node web/scripts/submission-to-file.mjs "$GITHUB_EVENT_PATH" --write > "$RUNNER_TEMP/submission.json"
+          cat "$RUNNER_TEMP/submission.json"
+          echo "kind=$(jq -r '.kind // ""' "$RUNNER_TEMP/submission.json")" >> "$GITHUB_OUTPUT"
+          echo "written=$(jq -r '.written' "$RUNNER_TEMP/submission.json")" >> "$GITHUB_OUTPUT"
+
+      - name: Regenerate and validate
+        id: build
+        if: steps.file.outputs.written == 'true'
+        run: |
+          set -o pipefail
+          {
+            uv run python build/score_device.py \
+            && uv run python build/build_web.py \
+            && uv run python build/score_device.py --check \
+            && uv run python build/build_web.py --check
+          } 2>&1 | tee "$RUNNER_TEMP/build.log" || {
+            jq --rawfile log "$RUNNER_TEMP/build.log" '.problems = ["The file did not pass validation:\n```\n" + ($log | .[-3000:]) + "\n```"]' \
+              "$RUNNER_TEMP/submission.json" > "$RUNNER_TEMP/s.json" && mv "$RUNNER_TEMP/s.json" "$RUNNER_TEMP/submission.json"
+            echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the pull request
+        id: pr
+        if: steps.build.outputs.ok == 'true'
+        run: |
+          S="$RUNNER_TEMP/submission.json"
+          NAME=$(jq -r '.name' "$S"); FILE=$(jq -r '.path' "$S"); KIND=$(jq -r '.kind' "$S")
+          VERB=Add; [ "$(jq -r '.exists' "$S")" = "true" ] && VERB=Update
+          TITLE="$VERB $KIND: $NAME (#$NUMBER)"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add -A -- orchestrators devices web
+          if git diff --cached --quiet; then
+            jq --arg f "$FILE" '.problems = ["This is identical to `" + $f + "`, which is already on the website."]' "$S" > "$S.tmp" && mv "$S.tmp" "$S"
+            exit 0
+          fi
+          git commit -q -F - <<EOF
+          $TITLE
+
+          Generated from issue #$NUMBER by .github/workflows/submission-pr.yml.
+          EOF
+          # push only when the content differs from what the branch already has
+          if git fetch -q origin "$BRANCH" 2>/dev/null && git diff --quiet FETCH_HEAD HEAD; then
+            echo "branch $BRANCH already has this content"
+          else
+            git push -q --force origin "$BRANCH"
+            gh workflow run ci.yml --ref "$BRANCH"
+          fi
+
+          {
+            echo "Adds \`$FILE\` from submission #$NUMBER, plus the regenerated web data."
+            echo
+            if [ "$VERB" = Update ]; then echo "**This replaces an existing entry.** Check the diff for what changes."; echo; fi
+            echo "Closes #$NUMBER"
+            echo
+            echo "**Review:** merge to accept (the entry appears on the website), or close to reject (the issue closes too)."
+            echo "- Is it in scope (for orchestrators, the paper's inclusion criteria)?"
+            echo "- Are the details and links right? Edit this branch if anything needs fixing."
+            echo "- \`verified\` stays \`false\` unless a maintainer has checked the entry independently."
+            echo
+            echo "This pull request follows the issue: if #$NUMBER is edited, the branch is regenerated from it, replacing any commits made here. To fix something yourself, either edit the issue or edit the branch after the submitter is done."
+          } > "$RUNNER_TEMP/body.md"
+
+          PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -n "$PR" ]; then
+            gh pr edit "$PR" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base "${{ github.event.repository.default_branch }}" --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+            PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          fi
+          echo "number=$PR" >> "$GITHUB_OUTPUT"
+
+      - name: Comment on the issue
+        if: steps.file.outputs.kind != ''
+        env:
+          PR: ${{ steps.pr.outputs.number }}
+        run: |
+          S="$RUNNER_TEMP/submission.json"
+          MARK="<!-- submission-pr -->"
+          {
+            echo "$MARK"
+            if [ -n "$PR" ]; then
+              echo "Thanks! This submission is now pull request #$PR. A maintainer will review it; once it is merged, the entry appears on the website."
+              echo
+              echo "To change anything, edit this issue and the pull request is updated."
+            else
+              echo "Thanks! This submission can't be turned into a pull request yet:"
+              echo
+              jq -r '.problems[] | "- " + .' "$S"
+              echo
+              echo "Please edit this issue to fix these; it is checked again after every edit."
+            fi
+          } > "$RUNNER_TEMP/comment.md"
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$MARK\")))][0].id // empty")
+          if [ -n "$ID" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$ID" -F "body=@$RUNNER_TEMP/comment.md" >/dev/null
+          else
+            gh issue comment "$NUMBER" --body-file "$RUNNER_TEMP/comment.md"
+          fi
+
+  closed:
+    # A submission pull request was merged or closed: tidy up its branch, and when it was closed
+    # without merging, close the issue as not planned. (Merging closes it through "Closes #n".)
+    if: >
+      github.event_name == 'pull_request'
+      && startsWith(github.event.pull_request.head.ref, 'submission/issue-')
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REF: ${{ github.event.pull_request.head.ref }}
+      PR: ${{ github.event.pull_request.number }}
+      MERGED: ${{ github.event.pull_request.merged }}
+    steps:
+      - name: Close the issue if rejected, delete the branch
+        run: |
+          NUMBER=${REF#submission/issue-}
+          if [ "$MERGED" != "true" ] && [ "$(gh issue view "$NUMBER" -R "$GITHUB_REPOSITORY" --json state --jq .state)" = "OPEN" ]; then
+            gh issue close "$NUMBER" -R "$GITHUB_REPOSITORY" --reason "not planned" \
+              --comment "Pull request #$PR was closed without merging, so this submission was not added. A maintainer may have left a reason there. Reopen this issue to submit it again."
+          fi
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$REF" >/dev/null 2>&1 || true
